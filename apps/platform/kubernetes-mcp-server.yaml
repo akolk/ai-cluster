@@ -1,0 +1,56 @@
+# Kubernetes MCP Server - read-only cluster access via MCP
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kubernetes-mcp-server
+  namespace: argocd
+  labels:
+    stack: platform
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/containers/kubernetes-mcp-server.git
+    targetRevision: v0.2.0
+    path: charts/kubernetes-mcp-server
+    helm:
+      valuesObject:
+        image:
+          version: v0.2.0
+        ingress:
+          enabled: true
+          className: tailscale
+          host: mcp
+          path: /
+          pathType: Prefix
+          tls:
+            secretName: ""
+          annotations:
+            tailscale.com/proxy-class: pin-orinnx01
+        config:
+          port: "8080"
+          read_only: true
+          cluster_provider_strategy: in-cluster
+          cluster_auth_mode: kubeconfig
+          toolsets:
+            - core
+            - config
+            - observability/metrics
+          toolset_configs:
+            observability/metrics:
+              auth_mode: kubeconfig
+              prometheus_url: http://prometheus-operated.grafana.svc.cluster.local:9090
+        rbac:
+          create: true
+          extraClusterRoleBindings:
+            - name: use-view-role
+              roleRef:
+                name: view
+                external: true
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kubernetes-mcp
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true

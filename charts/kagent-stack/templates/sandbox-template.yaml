@@ -1,0 +1,52 @@
+# Standalone Sandbox runtime for agents (and MCP clients) to execute code
+# in. The workload image must be digest-pinned; kagent replaces the
+# entrypoint with its guest service, so process/file calls are the only way
+# in. Preparation also requires config.sandboxes.guestImage (see
+# apps/platform/values/kagent.yaml).
+apiVersion: api.kagent.dev/v1alpha3
+kind: SandboxTemplate
+metadata:
+  name: python
+  namespace: kagent
+spec:
+  workload:
+    # docker.io/library/python:3.13-slim (index digest, 2026-12-09)
+    image: docker.io/library/python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
+  env:
+    - name: LANG
+      value: C.UTF-8
+  substrate:
+    workerPoolRef:
+      name: kagent-default
+    snapshotPolicy:
+      location: s3://ate-snapshots/kagent/
+  egressPolicyRefs:
+    - name: allow-sandbox-pypi
+---
+# General-purpose devtools sandbox. git/curl/jq/helm/kubectl/yamllint/
+# check-jsonschema are baked into this image (see
+# sandbox/devtools/Dockerfile); runtime apt bootstrap does not work
+# inside the gVisor sandbox. Previously docker.io/library/ubuntu:24.04
+# (index digest 168a88cc61...). The :latest tag must be pinned by digest
+# in a follow-up PR once the first CI build publishes the image, since
+# the image cannot exist before the build workflow has run. Requires the
+# allow-devtool-downloads EgressPolicy for public repo clones.
+apiVersion: api.kagent.dev/v1alpha3
+kind: SandboxTemplate
+metadata:
+  name: devtools
+  namespace: kagent
+spec:
+  workload:
+    image: ghcr.io/tylertitsworth/sandbox-devtools@sha256:3b45f500ceebbd6f2fd3eff073d38c7e64d1aa24e5c1afc446e3cb0167cfbd6d
+  env:
+    - name: LANG
+      value: C.UTF-8
+  substrate:
+    workerPoolRef:
+      name: kagent-default
+    snapshotPolicy:
+      location: s3://ate-snapshots/kagent/
+  egressPolicyRefs:
+    - name: allow-sandbox-pypi
+    - name: allow-devtool-downloads

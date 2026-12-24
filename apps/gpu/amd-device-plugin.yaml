@@ -1,0 +1,34 @@
+# AMD GPU Device Plugin (ROCm)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: amd-device-plugin
+  namespace: argocd
+  labels:
+    stack: gpu
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://rocm.github.io/k8s-device-plugin
+    chart: amd-gpu
+    targetRevision: 0.21.0
+    helm:
+      valuesObject:
+        nodeSelector:
+          node-type: framework
+        node_selector:
+          node-type: framework
+        node_selector_enabled: true
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  ignoreDifferences:
+    - group: apps
+      kind: DaemonSet
+      jsonPointers:
+        - /spec/template/spec/nodeSelector
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true

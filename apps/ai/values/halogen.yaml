@@ -1,0 +1,4 @@
+app-template:
+  controllers:
+    halogen:
+      replicas: 1

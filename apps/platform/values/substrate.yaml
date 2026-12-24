@@ -1,0 +1,44 @@
+# Substrate chart values (1.1.0)
+
+global:
+  imagePullSecrets:
+    - name: ghcr-pull
+
+postgres:
+  readWriteConnectionStringSecretRef:
+    name: substrate-postgres-readwrite
+    key: readWriteConnectionString
+  ownerConnectionStringSecretRef:
+    name: substrate-postgres-owner
+    key: ownerConnectionString
+  readWriteRole: substrate_readwrite
+  ownerRole: substrate_owner
+  schema: substrate
+  clientCertificates:
+    enabled: false
+
+# Let the atespace's egress gateway resolve Secrets in the kagent namespace
+# (github-mcp-pat is injected into GitHub MCP requests).
+credentialProvider:
+  namespacePolicies:
+    - atespace: kagent
+      allowedNamespaces:
+        - kagent
+
+preview:
+  - PerTemplateSnapshotLocation
+  - GoldenEgressPolicy
+
+atenetRouter:
+  ingressAllowedSPIFFEIDs:
+    - spiffe://cluster.local/ns/kagent/sa/kagent-controller
+
+ateApi:
+  authorization:
+    bootstrapOwners:
+      - system:serviceaccount:ate-system:ate-client
+      - spiffe://cluster.local/ns/kagent/sa/kagent-controller
+
+# Atelet managed by separate substrate-atelet application
+atelet:
+  enabled: false

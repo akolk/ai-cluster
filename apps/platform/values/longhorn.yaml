@@ -1,0 +1,21 @@
+# https://github.com/longhorn/longhorn/tree/master/chart
+defaultSettings:
+  defaultDataPath: /storage
+networkPolicies:
+  enabled: false
+  restrictInternalTraffic: false
+persistence:
+  backupTargetName: cloudflare
+  defaultMkfsParams: "-b 4096"
+metrics:
+  serviceMonitor:
+    additionalLabels:
+      prometheus: monitoring-kube-prometheus-prometheus
+      release: monitoring
+    enabled: true
+ingress:
+  enabled: true
+  host: longhorn
+  ingressClassName: tailscale
+  tls: true
+  tlsSecret:

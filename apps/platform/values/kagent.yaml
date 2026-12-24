@@ -1,0 +1,83 @@
+# kagent-stack chart values (kagent subchart 1.1.0)
+global:
+  imagePullSecrets:
+    - name: ghcr-pull
+
+kagent:
+  database:
+    postgres:
+      ownerConnectionStringSecretRef:
+        name: kagent-postgres-owner
+        key: ownerConnectionString
+      readWriteConnectionStringSecretRef:
+        name: kagent-postgres-readwrite
+        key: readWriteConnectionString
+      clientCertificate:
+        enabled: false
+
+  controller:
+    replicas: 1
+    substrateClientCertificate:
+      enabled: true
+    metrics:
+      enabled: true
+      service:
+        type: ClusterIP
+        port: 8443
+      serviceMonitor:
+        enabled: true
+        labels:
+          release: monitoring
+
+  ui:
+    externalUrl: "https://kagent-ui.tail79a5c8.ts.net"
+    replicas: 1
+
+  providers:
+    default: openAI
+    openAI:
+      provider: OpenAI
+      apiKeySecretRef: ollama-dummy-key
+      apiKeySecretKey: api-key
+      model: "halogen-qwen4-35b-a3b"
+      config:
+        baseUrl: http://halogen.ollama.svc.cluster.local:8731/v1
+        apiFormat: chatCompletions
+        timeout: 7200
+
+  config:
+    sandboxes:
+      # Required for SandboxTemplate preparation (chart default is "").
+      # Digest of the ghcr.io/kagent-dev/kagent/sandbox-guest:1.1.0 index.
+      guestImage: ghcr.io/kagent-dev/kagent/sandbox-guest@sha256:fd736fb766ca9f3cd13084353743fb49050881e464fe3f80aa715fdab6a6a769
+    sessions:
+      automaticRecovery: true
+      incrementalArtifactSaves: true
+
+  substrateWorkerPool:
+    create: true
+    name: kagent-default
+    replicas: 1
+    workerImage: ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.1.0
+    sandboxClass: gvisor
+    template:
+      nodeSelector:
+        kubernetes.io/arch: amd64
+
+  harnesses:
+    enabled: true
+    snapshotLocation: s3://ate-snapshots/kagent/
+    kagent:
+      enabled: true
+    codex:
+      enabled: true
+    claude:
+      enabled: true
+
+  examples:
+    enabled: true
+
+  kagent-tools:
+    tools:
+      prometheus:
+        url: http://monitoring-kube-prometheus-prometheus.grafana.svc.cluster.local:9090

@@ -1,0 +1,106 @@
+app-template:
+  controllers:
+    radarr:
+      replicas: 1
+      strategy: Recreate
+
+      pod:
+        nodeSelector:
+          kubernetes.io/hostname: orinnx01.local
+
+      containers:
+        main:
+          image:
+            repository: lscr.io/linuxserver/radarr
+            tag: latest
+            pullPolicy: Always
+
+          env:
+            TZ: America/Los_Angeles
+            PUID: "1000"
+            PGID: "1000"
+            RADARR__AUTH__METHOD: Oidc
+            RADARR__AUTH__OIDCAUTHORITY: https://authentik.tail79a5c8.ts.net/application/o/radarr/
+            RADARR__AUTH__OIDCCLIENTID: NSm6AA3PK7iE9bz3pfH4txsDKUDx0yc7nKtdL2ZH
+            RADARR__AUTH__OIDCCLIENTSECRET:
+              valueFrom:
+                secretKeyRef:
+                  name: radarr-oidc
+                  key: clientSecret
+            RADARR__AUTH__OIDCUSERIDENTIFIER: titswortht@gmail.com
+            RADARR__AUTH__OIDCSCOPES: openid profile email
+            RADARR__SERVER__TRUSTEDNETWORKS: "10.42.0.0/16"
+
+          probes:
+            liveness:
+              enabled: true
+              custom: true
+              spec:
+                httpGet:
+                  path: /ping
+                  port: 7878
+                initialDelaySeconds: 30
+                periodSeconds: 30
+            readiness:
+              enabled: true
+              custom: true
+              spec:
+                httpGet:
+                  path: /ping
+                  port: 7878
+                initialDelaySeconds: 30
+                periodSeconds: 10
+
+          resources:
+            requests:
+              memory: 512Mi
+              cpu: 100m
+            limits:
+              memory: 2Gi
+
+
+  service:
+    main:
+      controller: radarr
+      ports:
+        http:
+          port: 7878
+
+  ingress:
+    main:
+      enabled: true
+      className: tailscale
+      hosts:
+        - host: radarr
+          paths:
+            - path: /
+              pathType: Prefix
+              service:
+                identifier: main
+                port: http
+      annotations:
+        tailscale.com/proxy-class: "pin-orinnx01"
+      tls:
+        - hosts:
+            - radarr
+
+  persistence:
+    config:
+      enabled: true
+      existingClaim: radarr-config-v1
+      globalMounts:
+        - path: /config
+
+    media:
+      enabled: true
+      existingClaim: media-library
+      globalMounts:
+        - path: /media
+          readOnly: false
+
+    downloads:
+      enabled: true
+      existingClaim: downloads
+      globalMounts:
+        - path: /downloads
+          readOnly: false

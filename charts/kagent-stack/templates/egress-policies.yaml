@@ -1,0 +1,104 @@
+apiVersion: api.kagent.dev/v1alpha3
+kind: EgressPolicy
+metadata:
+  name: allow-llama-cpp
+  namespace: kagent
+spec:
+  destinations:
+    - origin: http://halogen.ollama.svc.cluster.local:8731
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: EgressPolicy
+metadata:
+  name: allow-context7-mcp
+  namespace: kagent
+spec:
+  destinations:
+    - origin: https://mcp.context7.com
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: EgressPolicy
+metadata:
+  name: allow-github-mcp
+  namespace: kagent
+spec:
+  destinations:
+    - origin: https://api.githubcopilot.com
+    - origin: https://github.com
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: EgressPolicy
+metadata:
+  name: allow-kubernetes-mcp
+  namespace: kagent
+spec:
+  destinations:
+    - origin: http://kubernetes-mcp-server.kubernetes-mcp.svc.cluster.local:8080
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: EgressPolicy
+metadata:
+  name: allow-argocd-mcp
+  namespace: kagent
+spec:
+  destinations:
+    - origin: http://argocd-mcp-server.kagent.svc.cluster.local:3000
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: EgressPolicy
+metadata:
+  name: allow-brave-search-mcp
+  namespace: kagent
+spec:
+  destinations:
+    - origin: http://brave-search-mcp.kagent.svc.cluster.local:8080
+---
+# No EgressPolicy for the kagent controller origin on purpose: Substrate
+# grants every actor DNS + access to kagent-controller:8083 at baseline
+# (verified live: local-halogen resolves it with no such policy), so a
+# policy here neither enables nor restricts it. Closing raw /mcp access
+# from actor shells requires controller authentication, not egress policy.
+# Outbound access for processes inside standalone Sandboxes created from the
+# python SandboxTemplate (pip installs). Referenced by the template, not by
+# any Agent.
+apiVersion: api.kagent.dev/v1alpha3
+kind: EgressPolicy
+metadata:
+  name: allow-sandbox-pypi
+  namespace: kagent
+spec:
+  destinations:
+    - origin: https://pypi.org
+    - origin: https://files.pythonhosted.org
+---
+# OS package and tool download hosts for standalone Sandboxes (devtools
+# SandboxTemplate) and actor shells. Observed failures: agent sessions could
+# not install git/curl/python3/jq or fetch helm/kubectl binaries because
+# these origins were unreachable. Referenced by the devtools template and by
+# the local-halogen-admin Agent.
+apiVersion: api.kagent.dev/v1alpha3
+kind: EgressPolicy
+metadata:
+  name: allow-devtool-downloads
+  namespace: kagent
+spec:
+  destinations:
+    - origin: https://get.helm.sh
+    - origin: https://objects.githubusercontent.com
+    - origin: https://dl.k8s.io
+    - origin: https://archive.ubuntu.com
+    - origin: https://security.ubuntu.com
+    - origin: https://deb.debian.org
+    - origin: https://github.com
+    - origin: https://api.github.com
+---
+# In-cluster Engram Gateway memory MCP. Referenced by the local-halogen
+# and local-halogen-admin Agents.
+apiVersion: api.kagent.dev/v1alpha3
+kind: EgressPolicy
+metadata:
+  name: allow-engram-gateway
+  namespace: kagent
+spec:
+  destinations:
+    - origin: http://engram-gateway.engram.svc.cluster.local:3000

@@ -1,0 +1,90 @@
+# https://github.com/prometheus-community/helm-charts/tree/kube-prometheus-stack-66.3.1/charts/kube-prometheus-stack
+alertmanager:
+  alertmanagerSpec:
+    nodeSelector:
+      node-role.kubernetes.io/control-plane: "true"
+grafana:
+  # Bumped off chart-default 11.3.x: the DB schema was migrated by an 11.6.x Grafana
+  # (guid columns on alert_rule/alert_rule_version), but 11.3 doesn't populate guid at
+  # runtime -> Grafana-managed alert create/edit fails on UNIQUE guid. 11.6.16 owns the
+  # schema. Follow-up: bump the kube-prometheus-stack chart for a supported Grafana (12.4/13).
+  image:
+    tag: "11.6.16"
+  assertNoLeakedSecrets: false
+  envFromSecret: grafana-oidc
+  grafana.ini:
+    auth.anonymous:
+      enabled: true
+      org_role: Viewer
+    auth.generic_oauth:
+      enabled: true
+      name: Authentik
+      allow_sign_up: true
+      auto_login: false
+      scopes: openid profile email entitlements
+      auth_url: https://authentik.tail79a5c8.ts.net/application/o/authorize/
+      token_url: http://authentik-server.authentik.svc.cluster.local/application/o/token/
+      api_url: http://authentik-server.authentik.svc.cluster.local/application/o/userinfo/
+      signout_redirect_url: https://authentik.tail79a5c8.ts.net/application/o/grafana/end-session/
+      login_attribute_path: preferred_username
+      name_attribute_path: name
+      role_attribute_path: >-
+        contains(entitlements[*], 'Grafana Admin') && 'Admin'
+        || contains(entitlements[*], 'Grafana Editor') && 'Editor'
+        || 'Viewer'
+      role_attribute_strict: false
+      allow_assign_grafana_admin: false
+      skip_org_role_sync: false
+    auth:
+      oauth_allow_insecure_email_lookup: true
+    security:
+      allow_embedding: true
+    server:
+      root_url: https://grafana.tail79a5c8.ts.net
+  ingress:
+    enabled: true
+    hosts:
+      - grafana
+    ingressClassName: tailscale
+    labels:
+      tailscale.com/proxy-class: "pin-orinnx01"
+    tls:
+      - hosts:
+          - grafana
+  nodeSelector:
+    node-role.kubernetes.io/control-plane: "true"
+  persistence:
+    enabled: true
+    size: 10Gi
+  service:
+    type: ClusterIP
+kube-state-metrics:
+  nodeSelector:
+    node-role.kubernetes.io/control-plane: "true"
+prometheus:
+  ingress:
+    enabled: true
+    hosts:
+      - prometheus
+    ingressClassName: tailscale
+    labels:
+      tailscale.com/proxy-class: "pin-framework-13-laptop"
+    paths: ["/"]
+    tls:
+      - hosts:
+          - prometheus
+prometheus-node-exporter:
+  extraArgs:
+    - --collector.disable-defaults
+    - --collector.cpu
+    - --collector.meminfo
+    - --collector.diskstats
+    - --collector.filesystem
+    - --collector.netdev
+    - --collector.netstat
+    - --collector.time
+    - --collector.uname
+    - --collector.vmstat
+prometheusOperator:
+  nodeSelector:
+    node-role.kubernetes.io/control-plane: "true"

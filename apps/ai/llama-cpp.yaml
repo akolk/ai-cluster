@@ -1,0 +1,29 @@
+# llama.cpp (Vulkan) - LLM server (standalone llama-server, vulkan-radv)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: llama-cpp
+  namespace: argocd
+  labels:
+    stack: ai
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/tylertitsworth/ai-cluster.git
+    targetRevision: main
+    path: apps/ai/llamacpp
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: ollama
+  ignoreDifferences:
+    - kind: PersistentVolumeClaim
+      name: ollama-data
+      jsonPointers:
+        - /spec/resources/requests/storage
+  syncPolicy:
+    automated:
+      enabled: true
+      prune: true
+      selfHeal: false
+    syncOptions:
+      - CreateNamespace=true

@@ -1,0 +1,78 @@
+# ollama chart values for AMD ROCm + Tailscale ingress
+fullnameOverride: ollama
+replicaCount: 0  # vulkan deployment (apps/ai/vulkan) takes over
+
+image:
+  repository: ghcr.io/tylertitsworth/ai-cluster-ollama-swift
+  tag: 0.40.15-tuned
+  pullPolicy: Always
+
+imagePullSecrets:
+  - name: ghcr-pull-secret
+
+ollama:
+  gpu:
+    enabled: true
+    type: amd
+    number: 1
+  models:
+    create:
+      - name: nemotron-3.5-bolt
+        template: |
+          FROM nemotron-3.5-bolt
+    run: []  # swift 27B model removed: weights deleted from the PVC (2026-12-10); add a model here if ollama is ever unparked
+    clean: false
+
+extraEnv:
+  - name: OLLAMA_FLASH_ATTENTION
+    value: "1"
+  - name: OLLAMA_CONTEXT_LENGTH
+    value: "131072"
+  - name: OLLAMA_KV_CACHE_TYPE
+    value: q4_0
+  - name: ROCBLAS_USE_HIPBLASLT
+    value: "0"
+  - name: OLLAMA_LOAD_TIMEOUT
+    value: 1h
+  - name: OLLAMA_KEEP_ALIVE
+    value: "-1"
+  - name: OLLAMA_MAX_LOADED_MODELS
+    value: "1"
+
+service:
+  type: ClusterIP
+  port: 11434
+
+ingress:
+  enabled: true
+  className: tailscale
+  annotations:
+    tailscale.com/proxy-class: "pin-framework-desktop"
+  hosts:
+    - host: ollama
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - hosts:
+        - ollama
+
+persistentVolume:
+  enabled: true
+  existingClaim: ollama-data
+
+nodeSelector:
+  kubernetes.io/hostname: framework-desktop
+
+extraObjects:
+  - apiVersion: v1
+    kind: PersistentVolumeClaim
+    metadata:
+      name: ollama-data
+      namespace: ollama
+    spec:
+      accessModes:
+        - ReadWriteOnce
+      resources:
+        requests:
+          storage: 100Gi

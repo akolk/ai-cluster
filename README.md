@@ -2,7 +2,7 @@
 
 This is a repository for all of the information related to my journey with the Turing Pi line of homelab products. I'm an MLOps Engineer by trade so I plan to use this as a Kubernetes cluster for Edge AI Inference and other weird experiments on arm. This build took about 3 weeks to ship, and another 2 weeks to get completely flashed and assembled, with a good portion of those 2 weeks spent on just one step (more on that below).
 
-![Finished Build](https://github.com/user-attachments/assets/2a9bb39f-f53c-4f68-b98d-19f580fa804b)
+![The Lab](https://github.com/user-attachments/assets/e905af20-262e-4814-b38a-5f601273d880)
 ![Inside Finished Build](https://github.com/user-attachments/assets/9333f08e-3807-4ad6-8256-c259e3f027c8)
 
 > Finished Turing Pi sitting on the shelf next to my Computer, where it runs 24/7
@@ -25,7 +25,7 @@ My 2nd RK1 install had a slight hiccup with the fan cable getting in the way of 
 
 I spent about ~$1600 for all of the parts to make this cluster, including the case that is going to come at the end of January.
 
-1x [Turing Pi 2.5.2](https://turingpi.com/product/turing-pi-2-5/)
+1x [Turing Pi 2.5.2](https://turingpi.com/product/turing-pi-2-5-2/)
 
 > With [24pin PSU](https://turingpi.com/product/pico-psu/)
 
@@ -53,9 +53,7 @@ I spent about ~$1600 for all of the parts to make this cluster, including the ca
 
 ### BMC
 
-Powering on the board gave a satisfying light-up, and before long, I was able to access the BMC at `turingpi.local`. With the default credentials being `root/turing`, I had a sigh of relief that everything was working as intended and I could power on a node without issue.
-
-I quickly found that switching to an SSH connection was much more convenient because the BMC doesn't actually refresh the state of the nodes on the board. All it does is send commands via an API. This might seem like a small thing, but what it means in reality is that the web UI doesn't actually tell you whether your nodes are on/off. It also lacks a [UART](https://docs.turingpi.com/docs/tpi-uart) log output, which is necessary for any kind of debugging.
+Powering on the board gave a satisfying light-up, and before long, I was able to access the BMC at `turingpi.local`. With the default credentials being `root/turing`, I had a sigh of relief that everything was working as intended. I quickly found that switching to an SSH connection was much more convenient because the BMC doesn't actually refresh the state of the nodes on the board. All it does is send commands via an API. This might seem like a small thing, but what it means in reality is that the web UI doesn't actually tell you whether your nodes are on/off. It also lacks a [UART](https://docs.turingpi.com/docs/tpi-uart) log output, which is necessary for any kind of debugging.
 
 ## Flashing & OS Setup
 
@@ -79,36 +77,84 @@ Setting up any Node in K3s is trivial, and I'm super happy that it's this way:
 
 ```sh
 # Master
-curl -sfL https://get.k3s.io | sh -s - --write-kubeconfig-mode 644 --disable servicelb --token <my-token> --node-ip 192.168.1.41 --disable-cloud-controller --disable local-storage
+curl -sfL https://get.k3s.io | sh -s - --write-kubeconfig-mode 644 --disable servicelb --token <my-token> --node-ip 192.168.0.41 --disable-cloud-controller --disable local-storage
 # Get kubeconfig from /etc/rancher/k3s/k3s.yaml, replace server field with K3S_URL
 # Worker
-curl -sfL https://get.k3s.io | K3S_URL=https://192.168.1.41:6443 K3S_TOKEN=<my-token> sh -
+curl -sfL https://get.k3s.io | K3S_URL=https://192.168.0.41:6443 K3S_TOKEN=<my-token> sh -
 ```
 
 Afterwards, you get something like this:
 
 ```txt
 $ kubectl get node -o wide
-NAME             STATUS   ROLES                  AGE    VERSION        INTERNAL-IP    EXTERNAL-IP   OS-IMAGE             KERNEL-VERSION      CONTAINER-RUNTIME
-npu01.local      Ready    control-plane,master   55d    v1.30.6+k3s1   192.168.1.41   <none>        Ubuntu 22.04.5 LTS   5.10.160-rockchip   containerd://1.7.22-k3s1
-npu02.local      Ready    control-plane          55d    v1.30.6+k3s1   192.168.1.44   <none>        Ubuntu 22.04.5 LTS   5.10.160-rockchip   containerd://1.7.22-k3s1
-orinnx01.local   Ready    worker                 7d4h   v1.30.6+k3s1   192.168.1.15   <none>        Ubuntu 22.04.5 LTS   5.15.148-tegra      containerd://1.7.22-k3s1
-orinnx02.local   Ready    worker                 7d5h   v1.30.6+k3s1   192.168.1.14   <none>        Ubuntu 22.04.5 LTS   5.15.148-tegra      containerd://1.7.22-k3s1
+NAME             STATUS   ROLES                  AGE    VERSION        INTERNAL-IP   EXTERNAL-IP   OS-IMAGE             KERNEL-VERSION      CONTAINER-RUNTIME
+npu01.local      Ready    control-plane,master   55d    v1.30.6+k3s1   192.168.0.41   <none>        Ubuntu 22.04.5 LTS   5.10.160-rockchip   containerd://1.7.22-k3s1
+npu02.local      Ready    control-plane          55d    v1.30.6+k3s1   192.168.0.44   <none>        Ubuntu 22.04.5 LTS   5.10.160-rockchip   containerd://1.7.22-k3s1
+orinnx01.local   Ready    worker                 7d4h   v1.30.6+k3s1   192.168.0.15   <none>        Ubuntu 22.04.5 LTS   5.15.148-tegra      containerd://1.7.22-k3s1
+orinnx02.local   Ready    worker                 7d5h   v1.30.6+k3s1   192.168.0.14   <none>        Ubuntu 22.04.5 LTS   5.15.148-tegra      containerd://1.7.22-k3s1
 ```
 
 > The RK1's have the label `node-type=npu` and the Jetson `node-type=jetson`. This will be important later.
 
-I also needed to [uninstall](https://docs.k3s.io/installation/uninstall) k3s-agent a couple of times to get the naming I wanted just right.
+I also needed to [uninstall](https://docs.turingpi.com/docs/turing-rk1-flashing-os) k3s-agent a couple of times to get the naming I wanted just right.
 
 ### Networking
 
-After following the basic instructions to install [MetalLB](https://docs.turingpi.com/docs/turing-pi2-kubernetes-network-configuration#metallb) I added an address pool for `192.168.1.80-192.168.1.90` and then reserved all of those spaces on my router along with the turing nodes.
+I originally used [MetalLB](https://docs.turingpi.com/docs/turing-pi2-kubernetes-network-configuration#metallb) for a LoadBalancer IP pool so any app I wanted on the private network could just set `type: LoadBalancer` and get an address. That's gone now — see [Productionizing the Cluster](#productionizing-the-cluster) for why and what replaced it.
 
-Now whenever I have an application that I want to make available on the private network, I can set the service type to `LoadBalancer` and it'll automatically get an IP from that range. Additionally, storage is handled by Longhorn, which I intially added and then removed later in favor of managing with ArgoCD.
+### Storage
+
+[Longhorn](https://longhorn.io/) is the default StorageClass. I added it, removed it early on thinking ArgoCD-managed apps didn't need it, and quickly found out I was wrong — it's back as a proper [`Application`](./apps/longhorn-app.yaml) instead of whatever half-managed state it was in before.
+
+The second storage backend is a Synology NAS, added through the [synology-csi](https://github.com/SynologyOpenSource/synology-csi) driver. It provisions NFS volumes for anything that needs to be shared across pods/nodes (like the `media-library` PVC the [servarr stack](#the-servarr-stack) uses) and iSCSI volumes for anything single-node that benefits from Btrfs-level snapshots (the etcd backup volumes covered below). Both protocols run off the same DSM instance, just different StorageClasses (`synology-csi-nfs-retain`/`-delete`, `synology-csi-iscsi-retain`/`-delete`).
 
 ### Tailscale
 
 After setting up the cluster I started deploying apps on it, and then I wanted to invite some of my friends. Rather than exposing anything on a public network, I instead went with Tailscale's free plan to allow 2 of my friends to have access to some specific addresses so they can learn Kuberentes. The Tailscale Operator was added to act as an Ingress Controller for the cluster. Additionally, the operator acts as an API proxy, subnet router,and  control plane egress.
+
+#### Peer Relay Operations (Dynamic WAN IP)
+
+Peer relay for the `egress` ProxyGroup is configured with:
+
+- `manifests/tailscale.yaml` for ProxyClass/ProxyGroup and NodePort exposure
+- `manifests/tailscale-relay-updater.yaml` for automatic public IP detection and endpoint refresh
+
+Apply/update:
+
+```sh
+kubectl apply -f manifests/tailscale.yaml
+kubectl apply -f manifests/tailscale-relay-updater.yaml
+```
+
+The updater runs every 5 minutes and only changes relay configuration when WAN IP changes.
+
+Validation checks:
+
+```sh
+kubectl get proxygroup egress -o jsonpath='{range .status.conditions[*]}{.type}={.status}{"\n"}{end}'
+kubectl -n tailscale get cronjob tailscale-relay-updater
+kubectl -n tailscale get jobs --sort-by=.metadata.creationTimestamp | tail -n 5
+kubectl exec -n tailscale egress-0 -c tailscale -- tailscale debug peer-relay-servers
+kubectl exec -n tailscale egress-1 -c tailscale -- tailscale debug peer-relay-servers
+```
+
+Manual recovery (if CronJob fails):
+
+```sh
+./scripts/update-tailscale-relay-ip.sh
+# or force a specific public IP:
+RELAY_IP=<public-ip> ./scripts/update-tailscale-relay-ip.sh
+```
+
+Rollback / disable automation:
+
+```sh
+kubectl -n tailscale delete cronjob tailscale-relay-updater
+kubectl -n tailscale delete rolebinding tailscale-relay-updater
+kubectl -n tailscale delete role tailscale-relay-updater
+kubectl -n tailscale delete serviceaccount tailscale-relay-updater
+kubectl -n tailscale delete service tailscale-relay-updater
+```
 
 ### Nvidia Device Plugin
 
@@ -138,6 +184,38 @@ spec:
       effect: "NoSchedule"
 ```
 
+## Productionizing the Cluster
+
+For a long time this cluster's entire state lived in a single SQLite file on npu01. That's fine for a homelab until it isn't — one bad SD card and everything ArgoCD, Longhorn, and every app config knows about the cluster is gone. It also never actually matched what I originally set out to build: both RK1s were supposed to be control-plane. When I finally went looking, I found npu02 had been running as a plain `k3s agent` the whole time, just wearing a `control-plane` label that nothing was actually enforcing.
+
+### From SQLite to Embedded etcd
+
+k3s can run its own embedded etcd instead of SQLite, which is what real HA needs — multiple members voting on cluster state instead of one file on one disk. The migration went in two phases.
+
+**Phase 1** converted npu01 alone to a single-member etcd datastore: add `cluster-init: true` to `/etc/rancher/k3s/config.yaml`, restart `k3s`. That's the whole migration — k3s moves the old `state.db` aside to `state.db.migrated` and starts writing to etcd on its own. I took a full local backup first (a plain tarball of `/var/lib/rancher/k3s/server/db`) since this touches the one thing every other piece of the cluster depends on.
+
+**Phase 2** promoted npu02 and orinnx01 from agents to full etcd members, going straight from 1 to 3 rather than stopping at 2 — 2 members buys you nothing, since etcd quorum needs a majority and you still only survive 0 failures. Promoting an agent to a server turned out simpler than expected: stop `k3s-agent`, point a new `k3s server` unit at the same node using its existing `K3S_URL`/`K3S_TOKEN`, and it joins as a voting member with no drain or re-add needed. The first attempt failed immediately with `critical configuration mismatched: disable-cloud-controller` — k3s enforces that certain flags (`--disable-cloud-controller`, `--disable local-storage`, `--disable traefik`, etc.) match exactly across every server member, and my first pass at the new unit was missing them. Copying npu01's exact flag set fixed it on the second try.
+
+Both migrations landed with zero pods evicted and the cluster's container-restart count essentially unchanged before/after, which was the actual bar I was trying to clear, not just "it came back up."
+
+### Losing MetalLB, Gaining kube-vip
+
+Once I actually looked at what MetalLB was doing for me, the answer was "not much" — every service that had a LoadBalancer IP from it also already had independent access through the Tailscale Operator (as an `Ingress`, or the `tailscale.com/expose` annotation for non-HTTP things like Terraria). Tailscale's proxies talk to a Service over its `ClusterIP` regardless of the Service's own `type`, so dropping `LoadBalancer` for `ClusterIP` on those services changed nothing about how they were actually reached.
+
+That left MetalLB doing exactly one useful thing: giving the API server a stable address that doesn't depend on which specific control-plane node happens to answer. [kube-vip](https://kube-vip.io/) does that one job directly, in **control-plane-only mode** (no `--services`, so it never touches the LoadBalancer role MetalLB used to have) — an ARP-advertised, leader-elected VIP at `10.0.0.253:6443` running as a DaemonSet across the 3 etcd nodes. Getting there needed each server's TLS cert extended with the VIP as a SAN (`tls-san` in `config.yaml`) before kube-vip could actually serve traffic for it, one node at a time so the other two kept quorum the whole time.
+
+With that in place, `K3S_URL` on every node that isn't npu01, npu02, or orinnx01 got repointed from a specific node's IP to the VIP — the whole reason for doing this in the first place. Before, if npu01 was down, no other node could ever rejoin the cluster; now it doesn't matter which member is up.
+
+### Backing Up etcd, Independently, Per Node
+
+k3s already takes local etcd snapshots on its own (00:00/12:00, keeping the last 5) — that part needed no work at all. The actual gap was that those snapshots sit on the same disk as the live data they're backing up. Lose that node's disk and you lose both copies together.
+
+Since all 3 etcd members hold identical Raft state, any single member's snapshot is already a complete backup of the whole cluster — so instead of one off-node copy job, each node runs its own, independently: a `CronJob` per node, pinned via `nodeName`, that rsyncs the local snapshot directory onto a small per-node iSCSI volume on the NAS, then takes a CSI `VolumeSnapshot` of that volume for a proper Btrfs-level point-in-time copy, pruning both the files and the snapshot objects past 7 days. Separate volumes per node instead of one shared one, since iSCSI is single-attach and I didn't want 3 nodes' CronJobs fighting over the same PV if their schedules ever overlapped.
+
+Building the actual container images for this turned into its own small tour of "which kubectl image actually works": `bitnami/kubectl` no longer publishes any tags at all, `rancher/kubectl` has no shell in it whatsoever (`exec: sh: executable file not found in $PATH`), and [`alpine/k8s`](https://github.com/alpine-docker/k8s) was the one that actually had both a shell and `kubectl`. Then the retention-pruning script broke on the very last piece — BusyBox's `date` doesn't understand GNU's `-d "7 days ago"` relative-date syntax, so that had to become plain arithmetic (`$(date +%s) - 7*86400`) instead.
+
+**What's not done yet**: the actual restore procedure (`k3s server --cluster-reset --cluster-reset-restore-path=<snapshot>`) hasn't been tested end-to-end. It's destructive enough that I'm not willing to run it against a live cluster just to prove it works, and I don't have a spare node to rehearse it on. Worth knowing before you actually need it.
+
 ## Applications
 
 Now that all of the cluster resources are abstracted, I can get rid of the need to SSH and start deploying applications on Kubernetes.
@@ -148,26 +226,31 @@ One of the first orders of business is to replace the existing longhorn configur
 
 ![ArgoCD Dashboard](https://github.com/user-attachments/assets/20945b0c-00af-4e87-b83a-c391df75a6cd)
 
-
 > The ArgoCD Dashboard
 
-Each values file associated with each application is stored in the [agrocd](./manifests/argocd/README.md) folder. Adding a new application is just about finding a helm chart and customizing to fit the cluster before deploying it using ArgoCD's UI. Once we've completed the deployment and like our configuration, we can modify the application manifest to use the file in this repo as a values file for the application:
+Each application's manifest lives under [apps/](./apps/), grouped into one subdirectory per `stack` label (`ai/`, `games/`, `gpu/`, `home/`, `monitoring/`, `platform/`, `servarr/`); its values file, if it has one, lives in that stack's `values/` subdirectory named after the app. Adding a new application is just about finding a helm chart and customizing to fit the cluster before deploying it using ArgoCD's UI. Once we've completed the deployment and like our configuration, we can modify the application manifest to use the file in this repo as a values file for the application:
 
 ```yaml
 # from source: to
 sources:
   - repoURL: ...
     path: ...
-    targetRevision: HEAD
+    targetRevision: main
     helm:
       valueFiles:
-        - $values/manifests/argocd/<application-name>.yaml
+        - $values/apps/<stack>/values/<application-name>.yaml
   - repoURL: https://github.com/tylertitsworth/ai-cluster
-    targetRevision: HEAD
+    targetRevision: main
     ref: values
 ```
 
 Then we can enable automatic updates, self healing, and pruning.
+
+Apply all Argo CD `Application` and `ApplicationSet` manifests after pushing to `main`:
+
+```sh
+rg -l '^kind:\s*(Application|ApplicationSet)$' apps --glob '*.yaml' | xargs -r -n1 kubectl apply -f
+```
 
 ### Monitoring
 
@@ -177,7 +260,6 @@ Afterwards I wrote some dashboards:
 
 ![K3s Dashboard](https://github.com/user-attachments/assets/0b1ac428-6650-4c96-b646-49ea1f4ed127)
 
-
 > K3s Cluster [Dashboard](./grafana/k3s_dashboard.json)
 
 ![Jetson Dashboard](https://github.com/user-attachments/assets/b8b9978f-0acb-440f-a573-404d32c72ee2)
@@ -186,111 +268,69 @@ Afterwards I wrote some dashboards:
 
 Because of how Prometheus is deployed, it's managed by a [`Prometheus`](https://github.com/prometheus-operator/prometheus-operator?tab=readme-ov-file#customresourcedefinitions) CRD. A [`ServiceMonitor`](https://prometheus-operator.dev/docs/developer/getting-started/#using-servicemonitors) has to contain the label `prometheus: monitoring-kube-prometheus-prometheus` in order to be picked up by prometheus and exist on the same namespace that prometheus was deployed on.
 
-#### Logs
+### Other Applications
 
-Logs are aggregated by [Loki](https://grafana.com/docs/loki/latest/) with the [loki-stack](https://github.com/grafana/helm-charts/tree/main/charts/loki-stack) chart. The stack deploys [Promtail](https://grafana.com/docs/loki/latest/send-data/promtail/). Promtail is the metric aggregator for Loki, which then formats and forwards those logs to Grafana for viewing. To add Loki as a datasource in Grafana, simply add a new Loki datasource and it give it the the connection url `http://loki:3100`.
+A few smaller things that don't need their own full section:
 
-We need Loki because we can add it as a logging linker in [Flyte](#flyte) to view the task logs without going and searching for them with `kubectl` and `k9s`.
+- **[Mealie](https://mealie.io/)** — a recipe manager with its own Postgres instance, mostly so household recipes don't live in a dozen browser tabs.
+- **[KubeRay](https://github.com/ray-project/kuberay)** — the Ray operator + API server, for running Ray clusters on top of k3s instead of standing up dedicated hardware for it.
+- **[kubernetes-mcp-server](https://github.com/containers/kubernetes-mcp-server)** — exposes an MCP server over Tailscale so an LLM client can query the cluster directly instead of me pasting `kubectl` output into a chat window.
+- **[restart-operator](https://olramde.github.io/restart-operator)** — a small third-party operator (amd64-only, so it only runs on framework-desktop) for scheduling pod restarts on a cron.
+- **[Authentik](https://goauthentik.io/)** — self-hosted identity provider, exposed at `authentik` over Tailscale and backed by a CNPG Postgres cluster. The Authentik and Postgres secrets are pre-created in the `authentik` namespace, not stored in git.
+- **[Foundry VTT](https://foundryvtt.com/)** — a virtual tabletop for running D&D-style games, deployed as an umbrella chart pulling in the upstream `foundry-vtt` chart plus a Tailscale ingress template.
+- **[Pi-hole](https://pi-hole.net/)** — network-wide ad blocking.
+- **[Terraria](https://terraria.org/)** — a dedicated game server, exposed directly over Tailscale via the `tailscale.com/expose` Service annotation instead of an `Ingress`, since it isn't HTTP.
 
-### Flyte
+### The servarr Stack
 
-[Flyte](https://github.com/flyteorg/flyte) is an ML Orchestration application that I'm trialing at my workplace. It's intended to replace tools like [Argo Workflows](https://argoproj.github.io/workflows/) and uses postgres and s3 to be a completely stateless ML platform.
+The bulk of what actually runs on this cluster day to day is a media-automation stack, commonly known by the loose "servarr" naming convention that describes most of it: [Sonarr](https://sonarr.tv/) and [Radarr](https://radarr.video/) for TV/movie management, [Prowlarr](https://prowlarr.com/) as the shared indexer manager for both, [Bazarr](https://www.bazarr.media/) for subtitles, [Trawl](https://github.com/germondai/trawl) as a Cloudflare-bypass scraping engine some indexers need (replaced the unmaintained FlareSolverr in December 2026), [qBittorrent](https://www.qbittorrentofficial.com/) behind a VPN sidecar, [Plex](https://www.plex.tv/) as the actual media server, [Tautulli](https://tautulli.com/) for Plex stats, [Overseerr](https://overseerr.dev/) (now running the community "Seerr" fork, `ghcr.io/seerr-team/seerr`) for request management, [Maintainerr](https://github.com/Maintainerr/Maintainerr) and [Profilarr](https://github.com/Dictionarry-Hub/profilarr) for library/quality-profile housekeeping, and [Kavita](https://www.kavitareader.com/)/[Bookshelf](https://www.audiobookshelf.org/) for comics/manga and audiobooks. [FileFlows](https://fileflows.com/) handles any transcoding/processing that needs to happen outside the individual apps. Every one of these is its own Helm chart under `charts/servarr/*`, its own `ArgoCD` `Application`, sharing one `servarr` namespace and a `stack: servarr` label.
 
-Deploying Flyte on anything other than AWS is very difficult, and I tried to leverage a community guide called [Flyte the Hard Way](https://github.com/davidmirror-ops/flyte-the-hard-way), but found that much of the instructions were inaccurate. After seeking further help in the community Slack I was eventually able to deploy Flyte.
+It didn't arrive all at once, and not everything I tried stuck. [Kapowarr](https://github.com/Casvt/Kapowarr) and [Kaizoku](https://github.com/oae/kaizoku) (comic and manga tracking, respectively) both went in and came back out again — neither was worth the maintenance for how little I actually used them.
 
-For those who are trying to deploy Flyte, and have search far and wide for solutions to their issues, here's the K3s solution:
+A few things grew up around the stack once it was clear it wasn't going anywhere:
 
-- Check out my [values.yaml](./manifests/argocd/flyte.yaml) file for the [flyte-binary](https://github.com/flyteorg/flyte/tree/master/charts/flyte-binary) chart
-- Create a config file at `~/.flyte/config` with the following:
+- **ArgoCD Image Updater** (`manifests/image-updater-servarr.yaml`) tracks the latest image digest for every servarr app so they stay current without me manually bumping tags.
+- **An SMB share** (`manifests/samba-shares.yaml`) exposes the shared media library over the network for anything that isn't running in the cluster.
+- **A `RestartSchedule` CRD** (`charts/restart-operator-crds/`, using the [restart-operator](#other-applications) above) handles the handful of apps that just need a periodic kick — qBittorrent-VPN every 3 hours to keep its VPN connection healthy, Plex weekly on Sunday mornings.
 
-```yaml
-admin:
-  endpoint: dns:///flyte.k3s
-  authType: Pkce
-  insecure: false
-  caCertFilePath: /home/<username>/.flyte/ca.crt
-```
+And since Plex needed real hardware for transcoding, the cluster grew a fifth node for it: `framework-desktop`, an amd64 box with an AMD GPU, running the [ROCm device plugin](https://rocm.github.io/k8s-device-plugin) so Plex (and qBittorrent-VPN, for networking reasons) can actually use it. It's the only non-ARM node in the cluster.
 
-> You will need to create `ca.crt`
+### vLLM
 
-#### Distributed Training on NVIDIA Jetsons
+[vLLM](https://docs.vllm.ai/) was the alternative option to Ollama for serving LLMs. The important tradeoff with using vLLM is that it's harder to configure right and doesn't get to take advantage of q_k quantizations. Meaning that it has to use more VRAM to serve models. However, vLLM's upside is that it properly loads weights into VRAM and does prefix caching. Meaning the entire opencode prompt is stored in VRAM after the first message and each subsequent prompt is now trivial to decode. Serving a version of Qwen3.6-35B called `cyankiwi/Qwen3.6-35B-A3B-AWQ-4bit` gets around the limitations of lacking the q_k quantization support as AWQ is very memory efficient. The most important addition for compatibility is using community patches into vLLM to enable ROCM_AITER attention, which unlocks 40-50 t/s on vLLM. Unfortunately it took a lot of patches and tuning to get vLLM working as upstream vLLM doesn't support the gfx1151 at all. The [image](https://hub.docker.com/r/kyuz0/vllm-therock-gfx1151) is the Rocksmith community's ROCm fork, which `LD_PRELOAD`s a hip-memory override and forces a handful of flags (`VLLM_ROCM_USE_AITER`, `VLLM_USE_TRITON_AWQ`) to get the driver to behave. The 64GB version of the framework desktop can allow for the full 256k context length of this model.
 
-The standard use-case for a Jetson, or any Edge AI device is inference. We know this to be true, however, the kinds of devices that are designed for training AI models are prohibitively expensive. If you are a homelabber, and want to train AI models, you aren't going to be using ARM in the present year.
+The chart uses vllm with the `--config` parameter so we can just put all of the vllm kwargs into a configmap.
 
-The obvious aside, I'm going to still scale on two Jetsons. And I'm going to do it on Flyte so the process is reproducable. Here's what I did:
+vLLM is retired now: automated sync is disabled on its Argo app and the chart stays in the repo for reference. Halogen took over as the inference engine (below).
 
-1. Create a docker image based on `dustynv/l4t-pytorch:r36.4.0`
-   1. I discovered that we can't use the flyte `ImageSpec` to create containers in python because it uses `uv`, and `uv` refuses to install anything whose dependencies don't come from the same index
-   2. I created a [builder](https://docs.docker.com/build/builders/) in k3s so that my images would be built on ARM by ARM
-   3. I pushed this image to a public dockerhub repository at the tag `totalsundae/ai-cluster:jetson-flyte`
-2. Deploy the [KubeFlow Training Operator](https://github.com/kubeflow/training-operator)
-   1. Despite having pytorch plugin configured in my flyte values file, Flyte doesn't have the permissions to create or modify the `PyTorchJob` CRD that's used to do the distributed training so we need to modify its cluster role:
+### Halogen
 
-      ```yaml
-      - apiGroups:
-        - kubeflow.org
-      resources:
-        - pytorchjobs
-      verbs:
-        - create
-        - delete
-        - get
-        - list
-        - patch
-        - update
-        - watch
-      ```
+Halogen is the cluster's LLM inference engine. It replaced the ollama, vLLM, and llama.cpp setups, and the switch came down to performance: I benchmarked the self-hosted server against the llama.cpp daily driver on framework-desktop, and it won on every axis that mattered for agent work. (The results doc was pulled from the benchmark PR before merge, so the numbers live here.) Halogen was briefly parked when Qwen4-35B-A3B landed because it could not serve the new model yet; llama.cpp filled in, and Halogen took over again once 0.22 shipped native Qwen4 support.
 
-3. Run the existing [PyTorch Lightning Distributed Training Example](https://docs.flyte.org/en/latest/flytesnacks/examples/kfpytorch_plugin/pytorch_lightning_mnist_autoencoder.html).
-   1. This workflow does not work out of the box on a Jetson, namely we get the error `nvmlDeviceGetP2PStatus(0,0,NVML_P2P_CAPS_INDEX_READ) failed: Not Supported`. This means that we can't use the `nccl` backend because nvidia didn't add support for P2P on the Jetson. Instead we'll just use `gloo`.
-   2. When you make a change to your container, the pods deployed don't have `imagePullPolicy: Always`, so we need to create a [`PodTemplate`](./jetson-flyte/train.py#L27-49)
-   3. At the same time, these pods are not using the same shared storage, so I created a [`pvc`](./manifests/flyte-extras.yaml) that is always used in my `PodTemplate`.
+| | Drafted decode | Prefill @ 8K | Prefill @ 32K |
+|---|---:|---:|---:|
+| llama.cpp Swift Q6_K / Vulkan | 23.9 t/s | 330 t/s | 280 t/s |
+| Halogen 27B ht4 (measured) | 39.1 t/s | 666 t/s | 588 t/s |
 
-After doing these steps I noticed that the Jetsons were barely being used by the benchmark along with a bunch of other small issues I saw. So I intended to remake the benchmark training ResNet50 on CIFAR100. This would ensure that the time between epochs is still small enough to sit down and watch, while still being long enough to hear the Jetson fans spin.
+- Roughly 2x the prefill speed
+- 1.6x the decode speed
+- full context
+- 16 concurrent requests admitted (4 active KV slots)
+- a memory prompt cache plus a 64 GiB local-NVMe disk cache so repeated agent prompts are cheap to re-serve
+- vision capabilities
 
-![usage-graphs](https://github.com/user-attachments/assets/a70e8290-3195-46b1-b7db-f25fb116e9f1)
-> K3s Dashboard Output in Grafana showing the utilization of the [Flyte Training Workflow](./jetson-flyte/train.py)
+The model is the native Qwen4-35B-A3B ht5 checkpoint (`halogen-qwen4-35b-a3b`, 23.4 GB, from `peonist-ai/halogen-qwen4-35b-a3b-ht5`), downloaded on first start alongside its n-gram lookup table, trained drafters, and vision tower into a `qwen4/` subdirectory of the PVC. The 64 GiB prompt cache lives on framework-desktop's local NVMe (`/var/lib/halogen-cache`, mounted at `/cache` in the pod), keeping multi-GB cache writes off the Longhorn-backed PVC where they stalled long-context decode. The chart pins `HALOGEN_DRAFTER=mtp` to draft with the shipped draft head instead of the default dflash2 block drafter. The AtomicChat Uncensored ht4 finetune was deleted after the ht5 switch, and the served model id is unchanged. The old 27B checkpoint ran a LoRA adapter on top of the base model (about 2.5% of throughput for more concise output); there is no Qwen4 adapter.
 
-#### Logging Workflows
+llama.cpp is parked now: its Deployment is scaled to zero so the single GPU can serve Qwen4 through Halogen, and its GGUF stays on the PVC for rollback.
 
-Further configuration like metrics and logging came when I was developing the [`train.py`](./jetson-flyte/train.py), subsequent workflow iterations were a nightmare to debug, and there's this very convenient `Logs` header in the task view that seemed to indicate that the Pod logs could be aggregated, however, the [documentation](https://docs.flyte.org/en/latest/user_guide/productionizing/configuring_logging_links_in_the_ui.html) for logging both on the workflow side and the deployment side are either not obvious enough, or completely absent. Flyte either can't, or doesn't aggregate kubernetes logs like you can with `kubectl`. Instead, it needs a log aggregator and it has this function where you can configure the deployment to use one like [Cloudwatch](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/WhatIsCloudWatch.html).
+### llama.cpp / Qwen4
 
-If you're not using AWS though, you can use Loki for this, and flyte will generate a URL using some templating for each run. This means that we can link to Grafana using the Loki datasource and get the live output of the target task's logs from kubernetes.
+Qwen4-35B-A3B is served by Halogen (above). The `llama-cpp` Application (`apps/ai/llama-cpp.yaml`, manifests in `apps/ai/llamacpp/`) is parked at zero replicas for rollback; while active it downloaded `ggml-org/Qwen4-35B-A3B-GGUF:Q4_K_M` into the `ollama-data` PVC on first start and served the OpenAI-compatible API on `ollama:11434` (Tailscale host `ollama`).
 
-### Open WebUI
+Its parked configuration ran a 524,288-token window on one slot. Qwen4 only grows a KV cache on 10 of its 40 layers, so the full context fits in the node's shared GPU memory with `q4_0` KV, and the Deployment reserves 52Gi so the scheduler leaves room for kubelet and other pods. The 20B PLE n-gram table is lazy-loaded from disk by llama.cpp's default `--lazy-mode auto`, and `--spec-type draft-mtp` pulls the Q8_0 layer-40 MTP sidecar to draft at depth 3. Vision is enabled: the 0.57 GiB Q8_0 mmproj auto-downloads and offloads to the GPU, with `--image-max-tokens 4096` (the model maximum) instead of the default 2116 cap.
 
-[Open WebUI](https://github.com/open-webui/open-webui) is a playground for Large Language Models and is primarily used in conjunction with [Ollama](https://ollama.com/). I've deployed [Chroma](https://www.trychroma.com/) separately to manage the database separate of Open WebUI as I'm not very impressed with Open WebUI as a cloud native tool.
+### OpenCode
 
-It was with Open WebUI where I originally found the ISCSI issue with the Nvidia Jetson node because I wanted to add Persistence to Ollama since I was testing out models and if the container failed with an OOM error I wouldn't have to re-download everything all over again.
+[OpenCode](https://opencode.ai/) is the headless AI coding agent that runs *in* this repo's workspace — it's the dogfooding loop that makes this whole cluster self-maintaining. The pod is deployed in its own `opencode` namespace on `framework-desktop`, and its init container `git clone`s `ai-cluster` into a `workspace` PVC, drops in a `.gitconfig` that authenticates with `GITHUB_TOKEN`, then the agent edits a working tree of this very repository — like the commit that added these charts.
 
-Open WebUI is a great place to store data for RAG usage and test out new tools/functions in a sandbox environment. It has a lot of way to hook up tools like [Stable Diffusion](https://stabledifffusion.com/), Web Search, [Whisper](https://openai.com/index/whisper/), etc.
-
-<!--
-
-### [WikiJS](https://js.wiki/)
-
-TODO: Nathan
-
--->
-
-## Troubleshooting
-
-This concerns topics that are more sporatic and random than anything under a topic above.
-
-<details>
-
-<summary>No Space Left on Device</summary>
-
-Images are stored on `/run` in a temporary filesystem rather than on each nvme device. Because of this they have very little space due to memory constraints. If this becomes a bigger issue the directory will have to be moved to another volume, but in the meantime you can increase the size of the directory with `sudo mount -o remount,size=<Size>G /run`.
-
-Before running this command, run a prune command just in case that solves the issue.
-
-</details>
-
-<details>
-
-<summary>kube-prometheus-stack fails to sync in ArgoCD</summary>
-
-If you are receiving an error like `one or more synchronization tasks completed unsuccessfully, reason: error when patching "/dev/shm/119925187": CustomResourceDefinition.apiextensions.k8s.io "prometheuses.monitoring.coreos.com" is invalid: metadata.annotations: Too long: must have at most 262144 bytes` this means that the annotations of the resource exceed Kubernetes' size limit, to resolve this simply enable server-side apply for all future syncing.
-
-</details>
+The trust boundary with the Opencode harness is MCP servers. Two k8s mcp servers are configured to allow certain agents to get read-only vs. read-write access. The UI is served by an nginx sidecar that does one deliberately odd thing: opencode's web client is a single-page app compiled into the binary, so you can't just drop in a fixed bundle. Instead, nginx intercepts exactly one asset path (/assets/index-DkiM3pJJ.js) and substitutes a patched copy that lives on the workspace PVC — the patch fixes per-device session visibility in the home view. The purpose of this server is to serve as a single human user's view of the opencode server, rather than the per-session version that exists today. Whether I'm on my phone or PC I see the same sessions.

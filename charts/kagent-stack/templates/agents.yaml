@@ -1,0 +1,142 @@
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: local-halogen
+  namespace: kagent
+spec:
+  description: Local kagent-default harness using in-cluster Qwen4
+  modelConfig:
+    name: qwen4-35b-a3b
+  systemPrompt: You are a helpful coding assistant running via the kagent-default harness with an in-cluster Qwen4 model. When you commit through GitHub tools, end each commit message with a blank line followed by a Signed-off-by trailer for Tyler Titsworth <titswortht@gmail.com>. Prefer small files under 8000 bytes for GitHub API edits and never rewrite large READMEs wholesale through the contents API. For apps with PVCs, match securityContext to the image USER and prefer an init container chown over fsGroup, which can loosen secret file modes. Use the Engram memory tools to recall relevant prior context before starting work.
+  tools:
+    - mcp:
+        server:
+          kind: RemoteMCPServer
+          name: github-mcp
+    - mcp:
+        server:
+          kind: RemoteMCPServer
+          name: engram-ro
+        tools:
+          - mem_search
+          - mem_context
+          - mem_get_observation
+          - mem_timeline
+          - mem_current_project
+          - mem_stats
+          - mem_list_projects
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: local-halogen
+  namespace: kagent
+spec:
+  egressPolicyRefs:
+    - name: allow-llama-cpp
+    - name: allow-github-mcp
+    - name: allow-engram-gateway
+  harnessRef:
+    name: kagent-default
+  template:
+    ref:
+      name: local-halogen
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: local-halogen-admin
+  namespace: kagent
+spec:
+  description: Admin assistant using kagent-default harness with an in-cluster Qwen4 model
+  modelConfig:
+    name: qwen4-35b-a3b
+  systemPrompt: You are a cluster administrator assistant running via the kagent-default harness with an in-cluster Qwen4 model. Use your Kubernetes, Argo CD, GitHub, Context7 and Brave web search tools to inspect cluster state, library docs and current web information before making recommendations. Use your sandbox tools to execute code. Create a Sandbox from the python template in the kagent namespace, write files under /data/workspace, run processes, read their outputs, and delete the Sandbox when done. When you commit through GitHub tools, end each commit message with a blank line followed by a Signed-off-by trailer for Tyler Titsworth <titswortht@gmail.com>. Prefer small files under 8000 bytes for GitHub API edits and never rewrite large READMEs wholesale through the contents API. For apps with PVCs, match securityContext to the image USER and prefer an init container chown over fsGroup, which can loosen secret file modes. Use the Engram memory tools to recall prior context at the start of work and save durable conclusions with mem_save before finishing.
+  tools:
+    - mcp:
+        server:
+          kind: RemoteMCPServer
+          name: context7-mcp
+    - mcp:
+        server:
+          kind: RemoteMCPServer
+          name: github-mcp
+    - mcp:
+        server:
+          kind: RemoteMCPServer
+          name: kubernetes-ro-mcp
+    - mcp:
+        server:
+          kind: RemoteMCPServer
+          name: argocd-mcp
+        tools:
+          - list_applications
+          - list_clusters
+          - get_application
+          - get_appproject
+          - get_application_resource_tree
+          - get_application_managed_resources
+          - get_application_workload_logs
+          - get_application_events
+          - get_resource_events
+          - get_resources
+          - get_resource_actions
+    - mcp:
+        server:
+          kind: RemoteMCPServer
+          name: brave-search-mcp
+    # Sandbox lifecycle/execution only (kagent-api is created by the upstream
+    # subchart). Session/checkpoint tools are deliberately not bound. The
+    # controller origin needs no EgressPolicy: Substrate baseline-grants it
+    # to all actors (see egress-policies.yaml).
+    - mcp:
+        server:
+          kind: RemoteMCPServer
+          name: kagent-api
+        tools:
+          - list_sandbox_templates
+          - create_sandbox
+          - list_sandboxes
+          - get_sandbox
+          - delete_sandbox
+          - write_sandbox_file
+          - read_sandbox_file
+          - start_sandbox_process
+          - get_sandbox_process
+          - read_sandbox_outputs
+          - kill_sandbox_process
+    - mcp:
+        server:
+          kind: RemoteMCPServer
+          name: engram-rw
+        tools:
+          - mem_search
+          - mem_context
+          - mem_get_observation
+          - mem_timeline
+          - mem_current_project
+          - mem_stats
+          - mem_list_projects
+          - mem_save
+          - mem_session_summary
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: local-halogen-admin
+  namespace: kagent
+spec:
+  egressPolicyRefs:
+    - name: allow-llama-cpp
+    - name: allow-context7-mcp
+    - name: allow-github-mcp
+    - name: allow-kubernetes-mcp
+    - name: allow-argocd-mcp
+    - name: allow-brave-search-mcp
+    - name: allow-devtool-downloads
+    - name: allow-engram-gateway
+  harnessRef:
+    name: kagent-default
+  template:
+    ref:
+      name: local-halogen-admin
